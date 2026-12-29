@@ -5,7 +5,7 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-routing-machine";
 import axios from "axios";
-import { realtimeService } from "../main";
+import { riderService } from "../main";
 
 declare module "leaflet" {
   namespace Routing {
@@ -88,19 +88,17 @@ const RiderOrderMap = ({ order }: Props) => {
 
           setRiderLocation([latitude, longitude]);
 
-          axios.post(
-            `${realtimeService}/api/v1/internal/emit`,
-            {
-              event: "rider:location",
-              room: `user:${order.userId}`,
-              payload: { latitude, longitude },
-            },
-            {
-              headers: {
-                "x-internal-key": import.meta.env.VITE_INTERNAL_SERVICE_KEY,
-              },
-            }
-          );
+          axios
+            .post(
+              `${riderService}/api/rider/location`,
+              { latitude, longitude },
+              {
+                headers: {
+                  Authorization: `Bearer ${localStorage.getItem("token")}`,
+                },
+              }
+            )
+            .catch((err) => console.log("Location share failed:", err));
         },
         (err) => console.log("Location Error:", err),
         {
@@ -115,7 +113,7 @@ const RiderOrderMap = ({ order }: Props) => {
     const interval = setInterval(fetchLocation, 10000);
 
     return () => clearInterval(interval);
-  }, [order.userId]);
+  }, [order._id]);
 
   if (!riderLocation) return null;
   return (

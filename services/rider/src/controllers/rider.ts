@@ -307,3 +307,51 @@ export const updateOrderStatus = TryCatch(
     }
   }
 );
+
+export const shareRiderLocation = TryCatch(
+  async (req: AuthenticatedRequest, res) => {
+    const userId = req.user?._id;
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Please Login",
+      });
+    }
+
+    const { latitude, longitude } = req.body;
+
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return res.status(400).json({
+        message: "latitude and longitude must be numbers",
+      });
+    }
+
+    const rider = await Rider.findOne({ userId, isVerified: true });
+
+    if (!rider) {
+      return res.status(404).json({
+        message: "rider not found",
+      });
+    }
+
+    const headers = { "x-internal-key": process.env.INTERNAL_SERVICE_KEY };
+
+    // The customer comes from the rider's active order, never from the client.
+    const { data: order } = await axios.get(
+      `${process.env.RESTAURANT_SERVICE}/api/order/current/rider?riderId=${rider._id}`,
+      { headers }
+    );
+
+    await axios.post(
+      `${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,
+      {
+        event: "rider:location",
+        room: `user:${order.userId}`,
+        payload: { latitude, longitude },
+      },
+      { headers }
+    );
+
+    res.json({ message: "Location shared" });
+  }
+);
