@@ -1,3 +1,10 @@
+import { Request, Response } from "express";
+import {
+  DELIVERY_FEE,
+  FREE_DELIVERY_THRESHOLD,
+  PLATFORM_FEE,
+  RIDER_RATE_PER_KM,
+} from "../config/env.js";
 import axios from "axios";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import TryCatch from "../middlewares/trycatch.js";
@@ -7,6 +14,14 @@ import { IMenuItem } from "../models/MenuItems.js";
 import Order from "../models/Order.js";
 import Restaurant, { IRestaurant } from "../models/Restaurant.js";
 import { publishEvent } from "../config/order.publisher.js";
+
+export const getPricing = (_req: Request, res: Response) => {
+  res.json({
+    deliveryFee: DELIVERY_FEE,
+    freeDeliveryThreshold: FREE_DELIVERY_THRESHOLD,
+    platformFee: PLATFORM_FEE,
+  });
+};
 
 export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
   const user = req.user;
@@ -116,15 +131,16 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
     };
   });
 
-  const deliveryFee = subtotal < 250 ? 49 : 0;
-  const platfromFee = 7;
+  const deliveryFee =
+    subtotal < FREE_DELIVERY_THRESHOLD ? DELIVERY_FEE : 0;
+  const platfromFee = PLATFORM_FEE;
   const totalAmount = subtotal + deliveryFee + platfromFee;
 
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
   const [longitude, latitude] = address.location.coordinates;
 
-  const riderAmount = Math.ceil(distance) * 17;
+  const riderAmount = Math.ceil(distance) * RIDER_RATE_PER_KM;
 
   const order = await Order.create({
     userId: user._id.toString(),

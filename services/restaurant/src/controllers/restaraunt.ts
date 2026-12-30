@@ -1,3 +1,4 @@
+import { JWT_EXPIRES_IN, SEARCH_RADIUS_M } from "../config/env.js";
 import axios from "axios";
 import getBuffer from "../config/datauri.js";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
@@ -101,7 +102,7 @@ export const fetchMyRestaurant = TryCatch(
         },
         process.env.JWT_SEC as string,
         {
-          expiresIn: "15d",
+          expiresIn: JWT_EXPIRES_IN,
         }
       );
 
@@ -179,7 +180,7 @@ export const updateRestaurant = TryCatch(
 );
 
 export const getNearbyRestaurant = TryCatch(async (req, res) => {
-  const { latitude, longitude, radius = 5000, search = "" } = req.query;
+  const { latitude, longitude, radius = SEARCH_RADIUS_M, search = "" } = req.query;
 
   if (!latitude || !longitude) {
     return res.status(400).json({

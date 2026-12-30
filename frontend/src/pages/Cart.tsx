@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { VscLoading } from "react-icons/vsc";
 import { BiMinus, BiPlus } from "react-icons/bi";
 import { TbTrash } from "react-icons/tb";
+import { usePricing } from "../hooks/usePricing";
 
 const Cart = () => {
   const { cart, subTotal, quauntity, fetchCart } = useAppData();
@@ -15,6 +16,7 @@ const Cart = () => {
 
   const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
   const [clearingCart, setClearingCart] = useState(false);
+  const pricing = usePricing();
 
   if (!cart || cart.length === 0) {
     return (
@@ -26,9 +28,11 @@ const Cart = () => {
 
   const restaurant = cart[0].restaurantId as IRestaurant;
 
-  const deliveryFee = subTotal < 250 ? 49 : 0;
+  const threshold = pricing?.freeDeliveryThreshold ?? 0;
 
-  const platfromFee = 7;
+  const deliveryFee = subTotal < threshold ? (pricing?.deliveryFee ?? 0) : 0;
+
+  const platfromFee = pricing?.platformFee ?? 0;
 
   const grandTotal = subTotal + deliveryFee + platfromFee;
 
@@ -172,22 +176,24 @@ const Cart = () => {
         </div>
         <div className="flex justify-between text-sm">
           <span>Delivery Fee</span>
-          <span>{deliveryFee === 0 ? "Free" : `₹${deliveryFee}`}</span>
+          <span>
+            {!pricing ? "..." : deliveryFee === 0 ? "Free" : `₹${deliveryFee}`}
+          </span>
         </div>
         <div className="flex justify-between text-sm">
           <span>PlatFrom fee</span>
-          <span>₹{platfromFee}</span>
+          <span>{pricing ? `₹${platfromFee}` : "..."}</span>
         </div>
 
-        {subTotal < 250 && (
+        {subTotal < threshold && (
           <p className="text-xs text-gray-500">
-            Add Item worth ₹{250 - subTotal} more to get Free delivery
+            Add Item worth ₹{threshold - subTotal} more to get Free delivery
           </p>
         )}
 
         <div className="flex justify-between text-base font-semibold border-t pt-2">
           <span>Grand Total</span>
-          <span>₹{grandTotal}</span>
+          <span>{pricing ? `₹${grandTotal}` : "..."}</span>
         </div>
 
         <button

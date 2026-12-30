@@ -1,18 +1,16 @@
+import { FRONTEND_URL } from "./config/env.js";
 import express from "express";
-import dotenv from "dotenv";
 import cloudinary from "cloudinary";
 import cors from "cors";
 import uploadRoutes from "./routes/cloudinary.js";
 import paymentRoutes from "./routes/payment.js";
 import { connectRabbitMQ } from "./config/rabbitmq.js";
 
-dotenv.config();
-
 connectRabbitMQ();
 
 const app = express();
 
-app.use(cors());
+app.use(cors({ origin: FRONTEND_URL }));
 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
@@ -32,7 +30,7 @@ cloudinary.v2.config({
 app.use("/api", uploadRoutes);
 app.use("/api/payment", paymentRoutes);
 
-const PORT = process.env.PORT || 5002;
+const PORT = process.env.PORT;
 
 app.listen(PORT, () => {
   console.log(`Utils service is running on port ${PORT}`);

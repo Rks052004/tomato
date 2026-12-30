@@ -7,6 +7,7 @@ import {
   fetchRestaurantOrders,
   fetchSingleOrder,
   getCurrentOrderForRider,
+  getPricing,
   getMyOrders,
   updateOrderStatus,
   updateOrderStatusRider,
@@ -14,6 +15,7 @@ import {
 
 const router = express.Router();
 
+router.get("/pricing", getPricing);
 router.get("/myorder", isAuth, getMyOrders);
 router.get("/:id", isAuth, fetchSingleOrder);
 router.post("/new", isAuth, createOrder);

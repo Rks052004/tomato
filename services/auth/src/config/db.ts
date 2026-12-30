@@ -2,8 +2,12 @@ import mongoose from "mongoose";
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI as string, {
-      dbName: "Zomato_Clone",
+    if (!process.env.MONGO_URI || !process.env.DB_NAME) {
+      throw new Error("MONGO_URI and DB_NAME must be set");
+    }
+
+    await mongoose.connect(process.env.MONGO_URI, {
+      dbName: process.env.DB_NAME,
     });
 
     console.log("connected to mongodb");

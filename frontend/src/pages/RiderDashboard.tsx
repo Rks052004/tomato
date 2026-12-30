@@ -34,6 +34,14 @@ const RiderDashboard = () => {
   const [currentOrder, setCurrentOrder] = useState<IOrder | null>(null);
 
   const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [searchRadius, setSearchRadius] = useState<number | null>(null);
+
+  useEffect(() => {
+    axios
+      .get(`${riderService}/api/rider/config`)
+      .then(({ data }) => setSearchRadius(data.searchRadiusMeters))
+      .catch((error) => console.log(error));
+  }, []);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -297,7 +305,7 @@ const RiderDashboard = () => {
 
           <div>
             <p className="text-blue-400">
-              Please be within a 500 m radius of any restaurant (which we call a
+              Please be within a {searchRadius ?? "..."} m radius of any restaurant (which we call a
               hotspot) before going online as a rider to receive orders.
             </p>
           </div>

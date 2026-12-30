@@ -1,3 +1,4 @@
+import { JWT_EXPIRES_IN } from "../config/env.js";
 import User from "../model/User.js";
 import jwt from "jsonwebtoken";
 import TryCatch from "../middlewares/trycatch.js";
@@ -78,7 +79,7 @@ export const loginUser = TryCatch(async (req, res) => {
     { user },
     process.env.JWT_SEC as string,
     {
-      expiresIn: "15d",
+      expiresIn: JWT_EXPIRES_IN,
     }
   );
 
@@ -128,7 +129,7 @@ export const addUserRole = TryCatch(
       { user },
       process.env.JWT_SEC as string,
       {
-        expiresIn: "15d",
+        expiresIn: JWT_EXPIRES_IN,
       }
     );
 

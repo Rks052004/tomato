@@ -1,3 +1,4 @@
+import { RIDER_SEARCH_RADIUS_M } from "../config/env.js";
 import express from "express";
 import { isAuth } from "../middlewares/isAuth.js";
 import {
@@ -12,6 +13,10 @@ import {
 import uploadFile from "../middlewares/multer.js";
 
 const router = express.Router();
+
+router.get("/config", (_req, res) => {
+  res.json({ searchRadiusMeters: RIDER_SEARCH_RADIUS_M });
+});
 
 router.post("/new", isAuth, uploadFile, addRiderProfile);
 

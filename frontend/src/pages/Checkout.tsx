@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import type { ICart, IMenuItem, IRestaurant } from "../types";
 import toast from "react-hot-toast";
 import { BiCreditCard, BiLoader } from "react-icons/bi";
-import { loadStripe } from "@stripe/stripe-js";
+import { usePricing } from "../hooks/usePricing";
 
 interface Address {
   _id: string;
@@ -28,6 +28,7 @@ const Checkout = () => {
   const [loadingRazorpay, setLoadingRazorpay] = useState(false);
   const [loadingStripe, setLoadingStripe] = useState(false);
   const [creatingOrder, setCreatingOrder] = useState(false);
+  const pricing = usePricing();
 
   useEffect(() => {
     const fetchAddresses = async () => {
@@ -69,9 +70,12 @@ const Checkout = () => {
 
   const restaurant = cart[0].restaurantId as IRestaurant;
 
-  const deliveryFee = subTotal < 250 ? 49 : 0;
+  const deliveryFee =
+    subTotal < (pricing?.freeDeliveryThreshold ?? 0)
+      ? (pricing?.deliveryFee ?? 0)
+      : 0;
 
-  const platformFee = 7;
+  const platformFee = pricing?.platformFee ?? 0;
 
   const grandTotal = subTotal + deliveryFee + platformFee;
 
@@ -139,12 +143,24 @@ const Checkout = () => {
             toast.error("Payment verification failed");
           }
         },
+        modal: {
+          ondismiss: () => {
+            toast("Payment cancelled");
+          },
+        },
         theme: {
           color: "#E23744",
         },
       };
 
       const razorpay = new (window as any).Razorpay(options);
+
+      razorpay.on("payment.failed", (response: any) => {
+        toast.error(
+          response?.error?.description || "Payment failed, please try again"
+        );
+      });
+
       razorpay.open();
     } catch (error) {
       console.log(error);
@@ -154,7 +170,7 @@ const Checkout = () => {
     }
   };
 
-  const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+  const stripeEnabled = Boolean(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
 
   const payWithStripe = async () => {
     try {
@@ -165,8 +181,6 @@ const Checkout = () => {
       const { orderId } = order;
 
       try {
-        await stripePromise;
-
         const { data } = await axios.post(
           `${utilsService}/api/payment/stripe/create`,
           {
@@ -257,22 +271,24 @@ const Checkout = () => {
         </div>
         <div className="flex justify-between text-sm">
           <span>Delivery Fee</span>
-          <span>{deliveryFee === 0 ? "Free" : `₹${deliveryFee}`}</span>
+          <span>
+            {!pricing ? "..." : deliveryFee === 0 ? "Free" : `₹${deliveryFee}`}
+          </span>
         </div>
         <div className="flex justify-between text-sm">
           <span>PlatForm Fee</span>
-          <span>₹{platformFee}</span>
+          <span>{pricing ? `₹${platformFee}` : "..."}</span>
         </div>
 
-        {subTotal < 250 && (
+        {subTotal < (pricing?.freeDeliveryThreshold ?? 0) && (
           <p className="text-xs text-gray-500">
-            Add Item worth ₹{250 - subTotal} more to get Free delivery
+            Add Item worth ₹{(pricing?.freeDeliveryThreshold ?? 0) - subTotal} more to get Free delivery
           </p>
         )}
 
         <div className="flex justify-between text-base font-semibold border-t pt-2">
           <span>Grand Total</span>
-          <span>₹{grandTotal}</span>
+          <span>{pricing ? `₹${grandTotal}` : "..."}</span>
         </div>
       </div>
 
@@ -292,18 +308,20 @@ const Checkout = () => {
           Pay With Razorpay
         </button>
 
-        <button
-          disabled={!selectedAddressId || loadingStripe || creatingOrder}
-          onClick={payWithStripe}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-black py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
-        >
-          {loadingRazorpay ? (
-            <BiLoader size={18} className="animate-spin" />
-          ) : (
-            <BiCreditCard size={18} />
-          )}
-          Pay With Stripe
-        </button>
+        {stripeEnabled && (
+          <button
+            disabled={!selectedAddressId || loadingStripe || creatingOrder}
+            onClick={payWithStripe}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-black py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+          >
+            {loadingStripe ? (
+              <BiLoader size={18} className="animate-spin" />
+            ) : (
+              <BiCreditCard size={18} />
+            )}
+            Pay With Stripe
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,12 +1,10 @@
+import { FRONTEND_URL } from "./config/env.js";
 import express from "express";
-import dotenv from "dotenv";
 import adminRoutes from "./routes/admin.js";
 import cors from "cors";
 
-dotenv.config();
-
 const app = express();
-app.use(cors());
+app.use(cors({ origin: FRONTEND_URL }));
 app.use("/api/v1", adminRoutes);
 
 app.listen(process.env.PORT, () => {

@@ -1,6 +1,6 @@
+import { FRONTEND_URL } from "./config/env.js";
 import express from "express";
 import connectDB from "./config/db.js";
-import dotenv from "dotenv";
 import restaurantRoutes from "./routes/restaraunt.js";
 import itemRoutes from "./routes/menuitem.js";
 import cartRoutes from "./routes/cart.js";
@@ -10,18 +10,16 @@ import cors from "cors";
 import { connectRabbitMQ } from "./config/rabbitmq.js";
 import { startPaymentConsumer } from "./config/payment.consumer.js";
 
-dotenv.config();
-
 await connectRabbitMQ();
 startPaymentConsumer();
 
 const app = express();
 
-app.use(cors());
+app.use(cors({ origin: FRONTEND_URL }));
 
 app.use(express.json());
 
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT;
 
 app.use("/api/restaurant", restaurantRoutes);
 app.use("/api/item", itemRoutes);

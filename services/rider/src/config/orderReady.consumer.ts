@@ -1,3 +1,4 @@
+import { RIDER_SEARCH_RADIUS_M } from "./env.js";
 import axios from "axios";
 import { getChannel } from "./rabbitmq.js";
 import { Rider } from "../model/Rider.js";
@@ -33,7 +34,7 @@ export const startOrderReadyConsumer = async () => {
         location: {
           $near: {
             $geometry: location,
-            $maxDistance: 500,
+            $maxDistance: RIDER_SEARCH_RADIUS_M,
           },
         },
       });

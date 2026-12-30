@@ -7,25 +7,56 @@ import { publishPaymentSuccess } from "../config/payment.producer.js";
 export const createRazorpayOrder = async (req: Request, res: Response) => {
   const { orderId } = req.body;
 
-  const { data } = await axios.get(
-    `${process.env.RESTAURANT_SERVICE}/api/order/payment/${orderId}`,
-    {
-      headers: {
-        "x-internal-key": process.env.INTERNAL_SERVICE_KEY,
-      },
+  if (!orderId) {
+    return res.status(400).json({
+      message: "orderId is required",
+    });
+  }
+
+  try {
+    const { data } = await axios.get(
+      `${process.env.RESTAURANT_SERVICE}/api/order/payment/${orderId}`,
+      {
+        headers: {
+          "x-internal-key": process.env.INTERNAL_SERVICE_KEY,
+        },
+      }
+    );
+
+    // Razorpay expects the amount in paise (1 INR = 100 paise)
+    const amountInPaise = Math.round(Number(data.amount) * 100);
+
+    if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+      return res.status(400).json({
+        message: "Amount must be at least 100 paise (Rs 1)",
+      });
     }
-  );
 
-  const razorpayOrder = await razorpay.orders.create({
-    amount: data.amount * 100,
-    currency: "INR",
-    receipt: orderId,
-  });
+    const razorpayOrder = await razorpay.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: orderId,
+    });
 
-  res.json({
-    razorpayOrderId: razorpayOrder.id,
-    key: process.env.RAZORPAY_KEY_ID,
-  });
+    res.json({
+      razorpayOrderId: razorpayOrder.id,
+      order_id: razorpayOrder.id,
+      amount: amountInPaise,
+      currency: "INR",
+      key: process.env.RAZORPAY_KEY_ID,
+    });
+  } catch (error: any) {
+    console.log(error);
+
+    const isAuthError =
+      error?.statusCode === 401 || error?.response?.status === 401;
+
+    res.status(isAuthError ? 401 : 500).json({
+      message: isAuthError
+        ? "Razorpay authentication failed"
+        : "Failed to create payment order",
+    });
+  }
 };
 
 export const verifyRazorpayPayment = async (req: Request, res: Response) => {
@@ -36,27 +67,47 @@ export const verifyRazorpayPayment = async (req: Request, res: Response) => {
     orderId,
   } = req.body;
 
-  const isValid = verifyRazorpaySignature(
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature
-  );
-
-  if (!isValid) {
+  if (
+    !razorpay_order_id ||
+    !razorpay_payment_id ||
+    !razorpay_signature ||
+    !orderId
+  ) {
     return res.status(400).json({
-      message: "Payment verification failed",
+      message: "Missing payment verification fields",
     });
   }
 
-  await publishPaymentSuccess({
-    orderId,
-    paymentId: razorpay_payment_id,
-    provider: "razorpay",
-  });
+  try {
+    const isValid = verifyRazorpaySignature(
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature
+    );
 
-  res.json({
-    message: "Payment verified successfully",
-  });
+    // Only mark as paid when the signature matches
+    if (!isValid) {
+      return res.status(400).json({
+        message: "Payment verification failed",
+      });
+    }
+
+    await publishPaymentSuccess({
+      orderId,
+      paymentId: razorpay_payment_id,
+      provider: "razorpay",
+    });
+
+    res.json({
+      message: "Payment verified successfully",
+    });
+  } catch (error) {
+    console.log(error);
+
+    res.status(500).json({
+      message: "Payment verification failed",
+    });
+  }
 };
 
 import dotenv from "dotenv";
@@ -65,9 +116,16 @@ dotenv.config();
 
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+// Stripe is optional: it stays disabled when no secret key is set
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
 export const payWithStripe = async (req: Request, res: Response) => {
+  if (!stripe) {
+    return res.status(503).json({ message: "Stripe is not configured" });
+  }
+
   try {
     const { orderId } = req.body;
 
@@ -116,6 +174,10 @@ export const payWithStripe = async (req: Request, res: Response) => {
 };
 
 export const verifyStripe = async (req: Request, res: Response) => {
+  if (!stripe) {
+    return res.status(503).json({ message: "Stripe is not configured" });
+  }
+
   const { sessionId } = req.body;
 
   try {

@@ -7,16 +7,34 @@ import { AppProvider } from "./context/AppContext.tsx";
 import "leaflet/dist/leaflet.css";
 import { SocketProvider } from "./context/SocketContext.tsx";
 
-export const authService = "https://tomato-auth-mugi.onrender.com";
-export const restaurantService = "https://tomato-restaurant-5j2e.onrender.com";
-export const utilsService = "https://tomato-utils-3flx.onrender.com";
-export const realtimeService = "https://tomato-realtime-veba.onrender.com";
-export const riderService = "https://tomato-rider-gttp.onrender.com";
-export const adminService = "https://tomato-admin-yh1e.onrender.com";
+const required = [
+  "VITE_AUTH_SERVICE",
+  "VITE_RESTAURANT_SERVICE",
+  "VITE_UTILS_SERVICE",
+  "VITE_REALTIME_SERVICE",
+  "VITE_RIDER_SERVICE",
+  "VITE_ADMIN_SERVICE",
+  "VITE_GOOGLE_CLIENT_ID",
+];
+
+const missing = required.filter((name) => !import.meta.env[name]);
+
+if (missing.length > 0) {
+  throw new Error(`Missing environment variables: ${missing.join(", ")}`);
+}
+
+export const authService = import.meta.env.VITE_AUTH_SERVICE;
+export const restaurantService = import.meta.env.VITE_RESTAURANT_SERVICE;
+export const utilsService = import.meta.env.VITE_UTILS_SERVICE;
+export const realtimeService = import.meta.env.VITE_REALTIME_SERVICE;
+export const riderService = import.meta.env.VITE_RIDER_SERVICE;
+export const adminService = import.meta.env.VITE_ADMIN_SERVICE;
+
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <GoogleOAuthProvider clientId="695943526344-ui48n9on1hnucd9f65gf4lhie1h36ic5.apps.googleusercontent.com">
+    <GoogleOAuthProvider clientId={googleClientId}>
       <AppProvider>
         <SocketProvider>
           <App />
